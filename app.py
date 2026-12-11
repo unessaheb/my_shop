@@ -21,7 +21,6 @@ def load_data(file, default):
 def save_data(file, data):
     with open(file, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=4)
 
-# مقادیر پیش‌فرض
 if not os.path.exists(SETTINGS_FILE):
     save_data(SETTINGS_FILE, {
         "shop_name": "جورواجور", "phone": "09123456789", "address": "خیابان اصلی", 
@@ -231,4 +230,58 @@ class Handler(BaseHTTPRequestHandler):
                 elif b'name="' in x: h, _, body = x.partition(b'\r\n\r\n'); fd[h.split(b'name="')[1].split(b'"')[0].decode()] = body.rstrip(b'\r\n').decode('utf-8', errors='ignore')
             prods = load_data(DB_FILE, []); new_id = max([x["id"] for x in prods], default=0) + 1
             prods.append({"id": new_id, "p_code": f"J-{new_id+1000}", "name": fd.get("name"), "price": int(fd.get("price")), "desc": fd.get("desc"), "category": fd.get("category"), "stock": int(fd.get("stock")), "image_base64": img})
-            save_data(DB_FILE, prods); self.send
+            save_data(DB_FILE, prods); self.send_response(302); self.send_header("Location", "/admin"); self.end_headers()
+        elif p == "/update_settings":
+            d = parse_qs(raw.decode()); st = load_data(SETTINGS_FILE, {})
+            for k in ["shop_name", "phone", "address", "guide", "card_number", "card_owner", "post_in", "post_out"]:
+                if k in d: st[k] = d[k][0]
+            save_data(SETTINGS_FILE, st); self.send_response(302); self.send_header("Location", "/admin"); self.end_headers()
+        elif p == "/pay":
+            d = parse_qs(raw.decode())
+            try: cart = json.loads(self.cookie("cart") or "[]")
+            except: cart = []
+            prods = load_data(DB_FILE, []); total = 0; new_prods = []
+            for x in prods:
+                qty = cart.count(str(x["id"]))
+                if qty > 0: total += x["price"] * qty; x["stock"] -= qty
+                new_prods.append(x)
+            save_data(DB_FILE, new_prods)
+            
+            st = load_data(SETTINGS_FILE, {})
+            city = d.get("city", ["in"])[0]
+            post_price = int(st.get("post_in", 50000)) if city == "in" else int(st.get("post_out", 80000))
+            
+            token = str(uuid.uuid4().hex)[:10]
+            ords = load_data(ORDERS_FILE, [])
+            ords.append({"token": token, "name": d.get("name")[0], "phone": d.get("phone")[0], "address": d.get("address")[0], "city": "داخل استان" if city=="in" else "خارج استان", "total_price": total, "post_price": post_price, "status": "در انتظار تایید رسید", "tracking_code": "", "receipt": ""})
+            save_data(ORDERS_FILE, ords)
+            self.send(200, PAY_HTML.replace("{{AMOUNT}}", f"{total+post_price:,}").replace("{{TOKEN}}", token).replace("{{CARD_NUMBER}}", st.get("card_number", "")).replace("{{CARD_OWNER}}", st.get("card_owner", "")))
+        elif p == "/verify_payment":
+            b = self.headers.get('Content-Type').split("boundary=")[1].encode(); parts = raw.split(b'--' + b); fd, img = {}, ""
+            for x in parts:
+                if b'filename="' in x: h, _, body = x.partition(b'\r\n\r\n'); img = "data:image/jpeg;base64," + base64.b64encode(body.rstrip(b'\r\n')).decode()
+                elif b'name="' in x: h, _, body = x.partition(b'\r\n\r\n'); fd[h.split(b'name="')[1].split(b'"')[0].decode()] = body.rstrip(b'\r\n').decode('utf-8', errors='ignore')
+            
+            token = fd.get("token"); ords = load_data(ORDERS_FILE, [])
+            for o in ords:
+                if o["token"] == token: o["receipt"] = img
+            save_data(ORDERS_FILE, ords)
+            
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Set-Cookie", "cart=; Max-Age=0"); self.end_headers()
+            self.wfile.write("<html><body style='text-align:center;padding:50px;font-family:Tahoma;background:#FFF9F0;'><h1>✅ سفارش ثبت شد!</h1><p>رسید شما دریافت شد و در انتظار تایید مدیر است.</p><p>پس از تایید، کد رهگیری برای شما صادر می‌شود.</p><a href='/'>بازگشت</a></body></html>".encode())
+        elif p == "/send_chat":
+            d = parse_qs(raw.decode()); chats = load_data(CHATS_FILE, [])
+            chats.append({"name": d.get("name")[0], "msg": d.get("message")[0], "reply": ""}); save_data(CHATS_FILE, chats)
+            self.send_response(302); self.send_header("Location", "/chat"); self.end_headers()
+        elif p == "/reply_chat":
+            d = parse_qs(raw.decode()); chats = load_data(CHATS_FILE, [])
+            chats[int(d.get("idx", [""])[0])]["reply"] = d.get("reply", [""])[0]
+            save_data(CHATS_FILE, chats); self.send_response(302); self.send_header("Location", "/admin"); self.end_headers()
+        elif p.startswith("/update_stock/"):
+            p_id = p.split("/")[-1]; d = parse_qs(raw.decode()); prods = load_data(DB_FILE, [])
+            for x in prods:
+                if str(x["id"]) == p_id: x["stock"] = int(d.get("stock")[0])
+            save_data(DB_FILE, prods); self.send_response(302); self.send_header("Location", "/admin"); self.end_headers()
+
+if __name__ == "__main__":
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8000))), Handler).serve_forever()
