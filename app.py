@@ -46,6 +46,7 @@ CSS = """
     .card img { width: 100%; height: 250px; object-fit: cover; }
     .card-body { padding: 20px; }
     .card h3 { font-size: 18px; margin-bottom: 10px; }
+    .card .desc { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
     .card .price { font-size: 20px; font-weight: 700; color: var(--accent); display: block; margin-bottom: 15px; }
     .btn { background: var(--text); color: #fff; padding: 16px 20px; border: none; border-radius: 12px; cursor: pointer; font-size: 16px; font-weight: 600; text-decoration: none; display: block; text-align: center; width: 100%; transition: 0.2s; }
     .btn:hover { background: var(--accent); }
@@ -63,10 +64,16 @@ CSS = """
     .contact-info h2 { color: var(--accent); margin-bottom: 15px; }
     .contact-info p { font-size: 18px; margin-bottom: 10px; }
     
-    /* استایل جدید برای راهنمای پرداخت */
     .payment-guide { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 20px; margin-bottom: 20px; text-align: right; }
     .payment-guide h3 { color: #b45309; margin-bottom: 10px; font-size: 16px; }
     .payment-guide ol { padding-right: 20px; color: #78350f; font-size: 14px; line-height: 2; }
+
+    .order-item { background: var(--bg); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid var(--border); position: relative; }
+    .status-badge { display: inline-block; padding: 5px 10px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+    .st-pending { background: #fef3c7; color: #92400e; }
+    .st-progress { background: #dbeafe; color: #1e40af; }
+    .st-post { background: #d1fae5; color: #065f46; }
+    .st-cancel { background: #fee2e2; color: #991b1b; }
     
     @media (max-width: 768px) {
         .nav { display: none; flex-direction: column; position: absolute; top: 65px; right: 0; left: 0; background: var(--surface); padding: 15px; border-bottom: 1px solid var(--border); box-shadow: 0 10px 15px rgba(0,0,0,0.05); }
@@ -92,7 +99,6 @@ def get_header(shop_name):
         <div class="nav" id="navMenu">
             <a href="/">خانه</a>
             <a href="/cart">سبد خرید</a>
-            <a href="/track">رهگیری (کد)</a>
             <a href="/status">وضعیت سفارش (شماره)</a>
             <a href="/contact">ارتباط با ما</a>
             <a href="/chat">پشتیبانی</a>
@@ -132,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
             
             cards = "".join([f"""
                 <div class="card"><img src="{p.get('img','')}"><div class="card-body">
-                <h3>{p['name']}</h3><span class="price">{p['price']:,} تومان</span>
+                <h3>{p['name']}</h3><p class='desc'>{p.get('desc','')}</p><span class="price">{p['price']:,} تومان</span>
                 <a href="/add_to_cart?id={p['id']}" class="btn">افزودن به سبد</a></div></div>
             """ for p in prods])
 
@@ -231,47 +237,26 @@ class Handler(BaseHTTPRequestHandler):
                 <div class='container'><div class='box' style='text-align:center;'>
                     <h2>پرداخت کارت به کارت</h2>
                     <p style='margin:15px 0;'>مبلغ کل: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
-                    <p style='font-size:13px; color:var(--muted); margin-bottom:15px;'>(هزینه پست بر اساس آدرس شما محاسبه شد)</p>
                     
+                    <div class='payment-guide'>
+                        <h3>💡 راهنمای پرداخت:</h3>
+                        <ol>
+                            <li>مبلغ <b>{order['total']:,} تومان</b> را به شماره کارت زیر واریز کنید.</li>
+                            <li>پس از واریز، از رسید خود عکس بگیرید.</li>
+                            <li>تصویر رسید را در کادر زیر بارگذاری کنید.</li>
+                            <li>پس از تایید مدیر، سفارش شما پردازش می‌شود.</li>
+                        </ol>
+                    </div>
+
                     <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
                         <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {st['owner']}</p>
                     </div>
 
-                    <!-- توضیحات نحوه پرداخت برای مشتری -->
-                    <div class='payment-guide'>
-                        <h3>💡 راهنمای پرداخت:</h3>
-                        <ol>
-                            <li>مبلغ <b>{order['total']:,} تومان</b> را به شماره کارت بالا واریز کنید.</li>
-                            <li>پس از واریز، از رسید پرداخت خود (اسکرین‌شات یا عکس) تهیه کنید.</li>
-                            <li>تصویر رسید را در کادر زیر بارگذاری کرده و دکمه "ارسال رسید" را بزنید.</li>
-                            <li>پس از بررسی و تایید توسط مدیر، کد رهگیری برای شما صادر می‌شود.</li>
-                        </ol>
-                    </div>
-
                     <form method='POST' action='/upload_receipt' enctype='multipart/form-data'>
-                        <input type='file' name='receipt' accept='image/*' required style='background:#fff; border: 1px dashed #ccc; padding: 10px;'>
+                        <input type='file' name='receipt' accept='image/*' required style='background:#fff;'>
                         <input type='hidden' name='token' value='{token}'>
                         <button type='submit' class='btn'>ارسال رسید</button>
                     </form>
-                </div></div>
-            </body></html>"""
-            self.send_html(html)
-
-        # ... (بقیه بخش‌های کد دقیقاً مثل قبل هستند)
-        elif path == "/track":
-            code = query.get("code", [""])[0]
-            res = ""
-            if code:
-                order = next((o for o in db["orders"] if o.get("tracking_code") == code), None)
-                if order: res = f"<div style='background:var(--success); padding:15px; color:white; border-radius:8px; text-align:center;'>وضعیت: {order['status']}</div>"
-                else: res = "<div style='background:var(--danger); padding:15px; color:white; border-radius:8px; text-align:center;'>کد نامعتبر است.</div>"
-            
-            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
-                {get_header(st['shop_name'])}
-                <div class='container'><div class='box'>
-                    <h2>رهگیری سفارش با کد</h2>
-                    <form method='GET' action='/track'><input type='text' name='code' placeholder='کد رهگیری' required><button type='submit' class='btn'>رهگیری</button></form>
-                    {res}
                 </div></div>
             </body></html>"""
             self.send_html(html)
@@ -284,8 +269,11 @@ class Handler(BaseHTTPRequestHandler):
                 if orders:
                     res = "<h3 style='margin-top:20px;'>سفارشات شما:</h3>"
                     for o in orders:
-                        color = "var(--success)" if o["status"] == "تایید شده - در حال ارسال" else ("var(--danger)" if o["status"] == "لغو شده" else "var(--accent)")
-                        res += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:10px; border:1px solid var(--border);'><b>کد رهگیری: {o.get('tracking_code', 'صادر نشده')}</b><br>مبلغ: {o['total']:,}<br>وضعیت: <span style='color:{color}; font-weight:bold;'>{o['status']}</span></div>"
+                        if o["status"] == "لغو شده":
+                            res += f"<div class='order-item'><span class='status-badge st-cancel'>لغو شده</span><br><p style='margin-top:10px; color:var(--danger);'><b>دلیل لغو:</b> {o.get('cancel_reason', 'بدون توضیح')}</p></div>"
+                        else:
+                            cls = "st-pending" if "انتظار" in o["status"] else ("st-progress" if "پردازش" in o["status"] else "st-post")
+                            res += f"<div class='order-item'><span class='status-badge {cls}'>{o['status']}</span><br><p style='margin-top:10px;'>مبلغ: {o['total']:,} تومان</p></div>"
                 else:
                     res = "<div style='background:var(--danger); padding:15px; color:white; border-radius:8px; text-align:center;'>سفارشی با این شماره یافت نشد.</div>"
             
@@ -359,9 +347,17 @@ class Handler(BaseHTTPRequestHandler):
             
             ords = ""
             for o in db["orders"]:
-                opts = "".join([f"<option value='{s}' {'selected' if o['status']==s else ''}>{s}</option>" for s in ["در انتظار تایید", "در حال پردازش", "در حال ارسال", "تحویل شده", "لغو شده"]])
-                btn = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید پرداخت</a>" if o["status"] == "در انتظار تایید" else ""
-                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>کد: {o.get('tracking_code', 'صادر نشده')}</b><br>{o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['token']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{btn}</div>"
+                opts = "".join([f"<option value='{s}' {'selected' if o['status']==s else ''}>{s}</option>" for s in ["در انتظار تایید", "در حال پردازش", "تحویل به پست داده شد", "لغو شده"]])
+                btn_approve = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید پرداخت</a>" if o["status"] == "در انتظار تایید" else ""
+                btn_finish = f"<a href='/admin/finish/{o['id']}' class='btn btn-danger' style='margin-top:10px;'>🏁 پایان سفارش (حذف)</a>"
+                
+                cancel_form = ""
+                if o["status"] == "لغو شده":
+                    cancel_form = f"<p style='color:var(--danger); margin-top:10px;'><b>دلیل لغو:</b> {o.get('cancel_reason', '')}</p>"
+                else:
+                    cancel_form = f"<form method='GET' action='/admin/cancel/{o['id']}' style='margin-top:10px; display:flex; gap:10px;'><input type='text' name='reason' placeholder='دلیل لغو سفارش...' required style='margin:0;'><button type='submit' class='btn btn-danger' style='width:auto;'>لغو</button></form>"
+
+                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>سفارش #{o['id']}</b> - {o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{btn_approve} {cancel_form} {btn_finish}</div>"
             
             chats = ""
             grouped_chats = {}
@@ -383,7 +379,10 @@ class Handler(BaseHTTPRequestHandler):
                 <div class='container'>
                     <div class='box'><h2>افزودن محصول</h2>
                         <form method='POST' action='/admin/add' enctype='multipart/form-data'>
-                            <input type='text' name='name' placeholder='نام' required><input type='number' name='price' placeholder='قیمت' required><input type='number' name='stock' placeholder='موجودی' required>
+                            <input type='text' name='name' placeholder='نام' required>
+                            <input type='number' name='price' placeholder='قیمت' required>
+                            <input type='number' name='stock' placeholder='موجودی' required>
+                            <input type='text' name='desc' placeholder='توضیحات' required>
                             <select name='category'><option>مردانه</option><option>زنانه</option><option>بچه گانه</option><option>اکسسوری</option></select>
                             <input type='file' name='img' accept='image/*' required>
                             <button type='submit' class='btn'>افزودن</button>
@@ -423,20 +422,31 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/admin/approve/"):
             token = path.split("/")[-1]
             for o in db["orders"]:
-                if o["token"] == token:
-                    o["status"] = "تایید شده - در حال ارسال"
-                    o["tracking_code"] = str(uuid.uuid4().hex)[:6].upper()
+                if o["token"] == token: o["status"] = "در حال پردازش"
+            save_db(db)
+            self.redirect("/admin")
+
+        elif path.startswith("/admin/finish/"):
+            oid = int(path.split("/")[-1])
+            db["orders"] = [o for o in db["orders"] if o["id"] != oid]
+            save_db(db)
+            self.redirect("/admin")
+
+        elif path.startswith("/admin/cancel/"):
+            oid = int(path.split("/")[-1])
+            reason = query.get("reason", [""])[0]
+            for o in db["orders"]:
+                if o["id"] == oid: 
+                    o["status"] = "لغو شده"
+                    o["cancel_reason"] = reason
             save_db(db)
             self.redirect("/admin")
 
         elif path.startswith("/admin/update_status/"):
-            token = path.split("/")[-1]
+            oid = int(path.split("/")[-1])
             new_status = query.get("status", [""])[0]
             for o in db["orders"]:
-                if o["token"] == token:
-                    o["status"] = new_status
-                    if new_status == "در حال ارسال" and not o.get("tracking_code"):
-                        o["tracking_code"] = str(uuid.uuid4().hex)[:6].upper()
+                if o["id"] == oid: o["status"] = new_status
             save_db(db)
             self.redirect("/admin")
 
@@ -471,10 +481,11 @@ class Handler(BaseHTTPRequestHandler):
             
             token = uuid.uuid4().hex[:8]
             db["orders"].append({
+                "id": len(db["orders"]) + 1,
                 "token": token, "name": data["name"][0], "phone": data["phone"][0], 
                 "address": address, "total": total + post, 
                 "city": "داخل استان" if post == db["settings"]["post_in"] else "خارج استان", 
-                "status": "در انتظار تایید", "tracking_code": "", "receipt": ""
+                "status": "در انتظار تایید", "receipt": "", "cancel_reason": ""
             })
             save_db(db)
             self.redirect(f"/pay_info?token={token}")
@@ -517,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
             
             nid = max([p["id"] for p in db["products"]], default=0) + 1
             db["products"].append({
-                "id": nid, "name": fd.get("name"), "price": int(fd.get("price")), 
+                "id": nid, "name": fd.get("name"), "desc": fd.get("desc"), "price": int(fd.get("price")), 
                 "stock": int(fd.get("stock")), "category": fd.get("category"), "img": img
             })
             save_db(db)
