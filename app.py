@@ -10,7 +10,7 @@ import time
 ADMIN_PASSWORD = "unes123unes123##"
 
 # ================= اطلاعات گیت‌هاب خودت رو اینجا بذار =================
-GITHUB_TOKEN = "ghp_توکن_خودت_رو_اینجا_بذار"
+GITHUB_TOKEN = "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"
 GITHUB_USER = "unessaheb"  # اسم کاربری گیت‌هابت
 GITHUB_REPO = "my_shop"    # اسم ریپازیتوریت
 # ======================================================================
