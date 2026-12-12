@@ -21,7 +21,6 @@ def load_db():
 def save_db(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=4)
 
-# ================= استایل بهینه برای موبایل =================
 CSS = """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700&display=swap');
@@ -122,11 +121,13 @@ class Handler(BaseHTTPRequestHandler):
             prods = [p for p in db["products"] if p["stock"] > 0]
             if cat: prods = [p for p in prods if p["category"] == cat]
             
-            cards = "".join([f"""
+            cards = ""
+            for p in prods:
+                cards += f"""
                 <div class="card"><img src="{p.get('img','')}"><div class="card-body">
                 <h3>{p['name']}</h3><span class="price">{p['price']:,} تومان</span>
                 <a href="/add_to_cart?id={p['id']}" class="btn">افزودن به سبد</a></div></div>
-            """ for p in prods])
+                """
 
             ad_html = ""
             if st.get("ad_img") or st.get("ad_text"):
@@ -135,17 +136,21 @@ class Handler(BaseHTTPRequestHandler):
                 if st.get("ad_text"): ad_html += f"<p>{st['ad_text']}</p>"
                 ad_html += "</div>"
 
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'>
-                {ad_html}
-                <div style='display:flex; gap:10px; overflow-x:auto; margin-bottom:20px; padding-bottom:10px;'>
-                    <a href='/' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>همه</a>
-                    <a href='/?cat=مردانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>مردانه</a>
-                    <a href='/?cat=زنانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>زنانه</a>
-                    <a href='/?cat=بچه گانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>بچه گانه</a>
-                    <a href='/?cat=اکسسوری' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>اکسسوری</a>
+            # استفاده از سه گیومه برای جلوگیری از خطای رندر
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'>
+                    {ad_html}
+                    <div style='display:flex; gap:10px; overflow-x:auto; margin-bottom:20px; padding-bottom:10px;'>
+                        <a href='/' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>همه</a>
+                        <a href='/?cat=مردانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>مردانه</a>
+                        <a href='/?cat=زنانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>زنانه</a>
+                        <a href='/?cat=بچه گانه' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>بچه گانه</a>
+                        <a href='/?cat=اکسسوری' class='btn' style='width:auto; background:#fff; color:#333; border:1px solid #ccc;'>اکسسوری</a>
+                    </div>
+                    <div class='grid'>{cards if cards else '<p>محصولی موجود نیست.</p>'}</div>
                 </div>
-                <div class='grid'>{cards if cards else '<p>محصولی موجود نیست.</p>'}</div>
-            </div></body></html>"
+            </body></html>"""
             self.send_html(html)
 
         elif path == "/add_to_cart":
@@ -174,27 +179,33 @@ class Handler(BaseHTTPRequestHandler):
                     items_html += f"<div style='display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:15px 0;'><span>{p['name']}</span><span>{p['price']:,} <a href='/remove_from_cart?id={p['id']}' style='color:var(--danger); margin-right:10px;'>❌</a></span></div>"
                     total += p["price"]
             
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box'>
-                <h2>سبد خرید</h2><br>{items_html if items_html else '<p>سبد خرید خالی است.</p>'}
-                <br><div style='display:flex; justify-content:space-between; align-items:center;'><h3>جمع: {total:,} تومان</h3></div>
-                {f'<a href="/checkout" class="btn" style="margin-top:15px;">ادامه و پرداخت</a>' if items_html else ''}
-            </div></div></body></html>"
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box'>
+                    <h2>سبد خرید</h2><br>{items_html if items_html else '<p>سبد خرید خالی است.</p>'}
+                    <br><div style='display:flex; justify-content:space-between; align-items:center;'><h3>جمع: {total:,} تومان</h3></div>
+                    {f'<a href="/checkout" class="btn" style="margin-top:15px;">ادامه و پرداخت</a>' if items_html else ''}
+                </div></div>
+            </body></html>"""
             self.send_html(html)
 
         elif path == "/checkout":
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box'>
-                <h2>اطلاعات ارسال</h2><br>
-                <form method='POST' action='/pay'>
-                    <input type='text' name='name' placeholder='نام و نام خانوادگی' required>
-                    <input type='text' name='phone' placeholder='شماره تماس' required>
-                    <textarea name='address' placeholder='آدرس کامل پستی' rows='3' required></textarea>
-                    <select name='city' required>
-                        <option value='in'>داخل استان ({st['post_in']:,} تومان)</option>
-                        <option value='out'>خارج استان ({st['post_out']:,} تومان)</option>
-                    </select>
-                    <button type='submit' class='btn'>ثبت و رفتن به پرداخت</button>
-                </form>
-            </div></div></body></html>"
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box'>
+                    <h2>اطلاعات ارسال</h2><br>
+                    <form method='POST' action='/pay'>
+                        <input type='text' name='name' placeholder='نام و نام خانوادگی' required>
+                        <input type='text' name='phone' placeholder='شماره تماس' required>
+                        <textarea name='address' placeholder='آدرس کامل پستی' rows='3' required></textarea>
+                        <select name='city' required>
+                            <option value='in'>داخل استان ({st['post_in']:,} تومان)</option>
+                            <option value='out'>خارج استان ({st['post_out']:,} تومان)</option>
+                        </select>
+                        <button type='submit' class='btn'>ثبت و رفتن به پرداخت</button>
+                    </form>
+                </div></div>
+            </body></html>"""
             self.send_html(html)
 
         elif path == "/pay_info":
@@ -202,18 +213,21 @@ class Handler(BaseHTTPRequestHandler):
             order = next((o for o in db["orders"] if o["token"] == token), None)
             if not order: return self.send_html("<h1>سفارش یافت نشد</h1>", 404)
             
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box' style='text-align:center;'>
-                <h2>پرداخت کارت به کارت</h2>
-                <p style='margin:15px 0;'>مبلغ: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
-                <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
-                    <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {st['owner']}</p>
-                </div>
-                <form method='POST' action='/upload_receipt' enctype='multipart/form-data'>
-                    <input type='hidden' name='token' value='{token}'>
-                    <input type='file' name='receipt' accept='image/*' required style='background:#fff;'>
-                    <button type='submit' class='btn'>ارسال رسید</button>
-                </form>
-            </div></div></body></html>"
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box' style='text-align:center;'>
+                    <h2>پرداخت کارت به کارت</h2>
+                    <p style='margin:15px 0;'>مبلغ: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
+                    <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
+                        <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {st['owner']}</p>
+                    </div>
+                    <form method='POST' action='/upload_receipt' enctype='multipart/form-data'>
+                        <input type='hidden' name='token' value='{token}'>
+                        <input type='file' name='receipt' accept='image/*' required style='background:#fff;'>
+                        <button type='submit' class='btn'>ارسال رسید</button>
+                    </form>
+                </div></div>
+            </body></html>"""
             self.send_html(html)
 
         elif path == "/track":
@@ -224,24 +238,30 @@ class Handler(BaseHTTPRequestHandler):
                 if order: res = f"<div style='background:var(--success); padding:15px; color:white; border-radius:8px; text-align:center;'>وضعیت: {order['status']}</div>"
                 else: res = "<div style='background:var(--danger); padding:15px; color:white; border-radius:8px; text-align:center;'>کد نامعتبر است.</div>"
             
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box'>
-                <h2>رهگیری سفارش</h2>
-                <form method='GET' action='/track'><input type='text' name='code' placeholder='کد رهگیری' required><button type='submit' class='btn'>رهگیری</button></form>
-                {res}
-            </div></div></body></html>"
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box'>
+                    <h2>رهگیری سفارش</h2>
+                    <form method='GET' action='/track'><input type='text' name='code' placeholder='کد رهگیری' required><button type='submit' class='btn'>رهگیری</button></form>
+                    {res}
+                </div></div>
+            </body></html>"""
             self.send_html(html)
 
         elif path == "/chat":
             user_id = self.get_cookie("chat_id")
             
             if not user_id:
-                html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box'>
-                    <h2>ورود به پشتیبانی</h2>
-                    <form method='GET' action='/chat_login'>
-                        <input type='text' name='phone' placeholder='شماره تلفن خود را وارد کنید' required>
-                        <button type='submit' class='btn'>ورود به چت</button>
-                    </form>
-                </div></div></body></html>"
+                html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                    {get_header(st['shop_name'])}
+                    <div class='container'><div class='box'>
+                        <h2>ورود به پشتیبانی</h2>
+                        <form method='GET' action='/chat_login'>
+                            <input type='text' name='phone' placeholder='شماره تلفن خود را وارد کنید' required>
+                            <button type='submit' class='btn'>ورود به چت</button>
+                        </form>
+                    </div></div>
+                </body></html>"""
                 return self.send_html(html)
             
             chats_html = ""
@@ -250,16 +270,18 @@ class Handler(BaseHTTPRequestHandler):
                     chats_html += f"<div class='msg-user'>{c['msg']}</div>"
                     if c.get("reply"): chats_html += f"<div class='msg-admin'>{c['reply']}</div>"
             
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'><div class='box'>
-                <h2>پشتیبانی اختصاصی</h2>
-                <div class='chat-box' id='chatBox'>{chats_html if chats_html else '<p style="text-align:center;">پیامی نیست.</p>'}</div>
-                <form method='POST' action='/send_chat' style='display:flex;gap:10px;'>
-                    <input type='text' name='msg' placeholder='پیام...' required style='flex:1;margin:0;'>
-                    <button type='submit' class='btn' style='width:auto;'>ارسال</button>
-                </form>
-            </div></div>
-            <script>document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;</script>
-            </body></html>"
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box'>
+                    <h2>پشتیبانی اختصاصی</h2>
+                    <div class='chat-box' id='chatBox'>{chats_html if chats_html else '<p style="text-align:center;">پیامی نیست.</p>'}</div>
+                    <form method='POST' action='/send_chat' style='display:flex;gap:10px;'>
+                        <input type='text' name='msg' placeholder='پیام...' required style='flex:1;margin:0;'>
+                        <button type='submit' class='btn' style='width:auto;'>ارسال</button>
+                    </form>
+                </div></div>
+                <script>document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;</script>
+            </body></html>"""
             self.send_html(html)
             
         elif path == "/chat_login":
@@ -271,13 +293,15 @@ class Handler(BaseHTTPRequestHandler):
 
         elif path == "/admin":
             if "admin_auth=yes" not in self.headers.get("Cookie", ""):
-                html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body><div class='container' style='max-width:400px; margin-top:50px;'><div class='box'>
-                    <h2 style='text-align:center;'>ورود مدیر</h2>
-                    <form method='POST' action='/login'>
-                        <input type='password' name='password' placeholder='رمز عبور' required>
-                        <button type='submit' class='btn'>ورود</button>
-                    </form>
-                </div></div></body></html>"
+                html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                    <div class='container' style='max-width:400px; margin-top:50px;'><div class='box'>
+                        <h2 style='text-align:center;'>ورود مدیر</h2>
+                        <form method='POST' action='/login'>
+                            <input type='password' name='password' placeholder='رمز عبور' required>
+                            <button type='submit' class='btn'>ورود</button>
+                        </form>
+                    </div></div>
+                </body></html>"""
                 return self.send_html(html)
             
             prods = "".join([f"<div style='border-bottom:1px solid var(--border); padding:10px 0;'><b>{p['name']}</b> (موجودی: {p['stock']}) <a href='/admin/del/{p['id']}' style='color:var(--danger); float:left;'>حذف</a></div>" for p in db["products"]])
@@ -302,33 +326,36 @@ class Handler(BaseHTTPRequestHandler):
                         chats += f"<div style='margin-bottom:10px;'><b>پیام:</b> {c['msg']} {reply}</div>"
                 chats += "</div>"
 
-            html = f"<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>{get_header(st['shop_name'])}<div class='container'>
-                <div class='box'><h2>افزودن محصول</h2>
-                    <form method='POST' action='/admin/add' enctype='multipart/form-data'>
-                        <input type='text' name='name' placeholder='نام' required><input type='number' name='price' placeholder='قیمت' required><input type='number' name='stock' placeholder='موجودی' required>
-                        <select name='category'><option>مردانه</option><option>زنانه</option><option>بچه گانه</option><option>اکسسوری</option></select>
-                        <input type='file' name='img' accept='image/*' required>
-                        <button type='submit' class='btn'>افزودن</button>
-                    </form><div style='margin-top:20px;'>{prods}</div>
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'>
+                    <div class='box'><h2>افزودن محصول</h2>
+                        <form method='POST' action='/admin/add' enctype='multipart/form-data'>
+                            <input type='text' name='name' placeholder='نام' required><input type='number' name='price' placeholder='قیمت' required><input type='number' name='stock' placeholder='موجودی' required>
+                            <select name='category'><option>مردانه</option><option>زنانه</option><option>بچه گانه</option><option>اکسسوری</option></select>
+                            <input type='file' name='img' accept='image/*' required>
+                            <button type='submit' class='btn'>افزودن</button>
+                        </form><div style='margin-top:20px;'>{prods}</div>
+                    </div>
+                    <div class='box'><h2>سفارش‌ها</h2>{ords}</div>
+                    <div class='box'><h2>چت‌ها</h2>{chats}</div>
+                    <div class='box'><h2>تنظیمات و تبلیغات</h2>
+                        <form method='POST' action='/admin/settings' enctype='multipart/form-data'>
+                            <input type='text' name='name' value='{st['shop_name']}' placeholder='نام فروشگاه'>
+                            <input type='text' name='phone' value='{st['phone']}' placeholder='تلفن'>
+                            <input type='text' name='card' value='{st['card']}' placeholder='شماره کارت'>
+                            <input type='text' name='owner' value='{st['owner']}' placeholder='نام صاحب کارت'>
+                            <input type='number' name='pin' value='{st['post_in']}' placeholder='پست داخل استان'>
+                            <input type='number' name='pout' value='{st['post_out']}' placeholder='پست خارج استان'>
+                            <hr style='margin:20px 0; border:0; border-top:1px solid var(--border);'>
+                            <input type='text' name='ad_text' value='{st.get("ad_text", "")}' placeholder='متن تبلیغات'>
+                            <label style='display:block; margin-bottom:5px; font-size:14px;'>عکس تبلیغات:</label>
+                            <input type='file' name='ad_img' accept='image/*'>
+                            <button type='submit' class='btn'>ذخیره تنظیمات</button>
+                        </form>
+                    </div>
                 </div>
-                <div class='box'><h2>سفارش‌ها</h2>{ords}</div>
-                <div class='box'><h2>چت‌ها</h2>{chats}</div>
-                <div class='box'><h2>تنظیمات و تبلیغات</h2>
-                    <form method='POST' action='/admin/settings' enctype='multipart/form-data'>
-                        <input type='text' name='name' value='{st['shop_name']}' placeholder='نام فروشگاه'>
-                        <input type='text' name='phone' value='{st['phone']}' placeholder='تلفن'>
-                        <input type='text' name='card' value='{st['card']}' placeholder='شماره کارت'>
-                        <input type='text' name='owner' value='{st['owner']}' placeholder='نام صاحب کارت'>
-                        <input type='number' name='pin' value='{st['post_in']}' placeholder='پست داخل استان'>
-                        <input type='number' name='pout' value='{st['post_out']}' placeholder='پست خارج استان'>
-                        <hr style='margin:20px 0; border:0; border-top:1px solid var(--border);'>
-                        <input type='text' name='ad_text' value='{st.get("ad_text", "")}' placeholder='متن تبلیغات'>
-                        <label style='display:block; margin-bottom:5px; font-size:14px;'>عکس تبلیغات:</label>
-                        <input type='file' name='ad_img' accept='image/*'>
-                        <button type='submit' class='btn'>ذخیره تنظیمات</button>
-                    </form>
-                </div>
-            </div></body></html>"
+            </body></html>"""
             self.send_html(html)
         
         elif path.startswith("/admin/del/"):
