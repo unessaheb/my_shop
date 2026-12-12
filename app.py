@@ -39,17 +39,18 @@ def save_db(data):
         content_str = json.dumps(data, ensure_ascii=False, indent=4)
         content_b64 = base64.b64encode(content_str.encode('utf-8')).decode('utf-8')
         
-        # گرفتن SHA فایل قبلی (اگر وجود داشته باشه)
         res = requests.get(DB_FILE_URL, headers=HEADERS)
         sha = res.json().get("sha") if res.status_code == 200 else None
         
-        payload = {"message": "Update Database", "content": content_b64}
+        payload = {"message": "Update DB", "content": content_b64}
         if sha: payload["sha"] = sha
         
-        requests.put(DB_FILE_URL, headers=HEADERS, json=payload, timeout=10)
+        put_res = requests.put(DB_FILE_URL, headers=HEADERS, json=payload, timeout=15)
+        if put_res.status_code not in [200, 201]:
+            print(f"=== ERROR SAVING DB: {put_res.status_code} - {put_res.text} ===")
     except Exception as e:
-        print("Error saving DB:", e)
-
+        print("=== EXCEPTION SAVING DB:", e, "===")
+        
 def calculate_post_price(address, settings):
     khorasan = ["خراسان شمالی", "بجنورد", "شیروان", "اسفراین", "آشخانه", "گرمه", "جاجرم", "فاروج", "راز", "صفی آباد", "مانه", "سنخواست", "شوقان"]
     for k in khorasan:
