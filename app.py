@@ -15,28 +15,17 @@ def load_db():
         except: pass
     return {
         "products": [], "orders": [], "chats": [],
-        "settings": {"shop_name": "جورواجور", "phone": "09123456789", "card": "6037-XXXX-XXXX-XXXX", "owner": "نام صاحب کارت", "post_in": 50000, "post_out": 80000, "ad_text": "", "ad_img": ""}
+        "settings": {"shop_name": "جورواجور", "phone": "09123456789", "address": "آدرس فروشگاه شما", "card": "6037-XXXX-XXXX-XXXX", "owner": "نام صاحب کارت", "post_in": 50000, "post_out": 80000, "ad_text": "", "ad_img": ""}
     }
 
 def save_db(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=4)
 
-# ================= تابع تشخیص خودکار هزینه پست =================
 def calculate_post_price(address, settings):
-    # کلمات کلیدی مربوط به استان خراسان شمالی و شهرستان‌های آن
-    khorasan_keywords = [
-        "خراسان شمالی", "بجنورد", "شیروان", "اسفراین", "آشخانه", 
-        "گرمه", "جاجرم", "فاروج", "راز", "صفی آباد", "مانه", "سنخواست", "شوقان"
-    ]
-    
-    # اگر هر کدام از کلمات بالا در آدرس باشد، هزینه داخل استان حساب می‌شود
+    khorasan_keywords = ["خراسان شمالی", "بجنورد", "شیروان", "اسفراین", "آشخانه", "گرمه", "جاجرم", "فاروج", "راز", "صفی آباد", "مانه", "سنخواست", "شوقان"]
     for keyword in khorasan_keywords:
-        if keyword in address:
-            return settings["post_in"]
-            
-    # در غیر این صورت، هزینه خارج استان
+        if keyword in address: return settings["post_in"]
     return settings["post_out"]
-# ================================================================
 
 CSS = """
 <style>
@@ -44,38 +33,41 @@ CSS = """
     :root { --bg: #f8fafc; --surface: #ffffff; --text: #0f172a; --muted: #64748b; --accent: #d97706; --danger: #ef4444; --success: #10b981; --border: #e2e8f0; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background: var(--bg); color: var(--text); line-height: 1.6; font-size: 16px; }
-    
     .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 15px 4%; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
     .header h1 { font-size: 20px; font-weight: 700; color: var(--accent); }
     .nav { display: flex; gap: 20px; }
     .nav a { color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500; }
     .nav a:hover { color: var(--accent); }
     .mobile-menu-btn { display: none; font-size: 24px; background: none; border: none; cursor: pointer; color: var(--text); }
-    
     .container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
     .box { background: var(--surface); padding: 25px; border-radius: 16px; border: 1px solid var(--border); margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); }
-    
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
     .card { background: var(--surface); border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
     .card img { width: 100%; height: 250px; object-fit: cover; }
     .card-body { padding: 20px; }
     .card h3 { font-size: 18px; margin-bottom: 10px; }
     .card .price { font-size: 20px; font-weight: 700; color: var(--accent); display: block; margin-bottom: 15px; }
-    
     .btn { background: var(--text); color: #fff; padding: 16px 20px; border: none; border-radius: 12px; cursor: pointer; font-size: 16px; font-weight: 600; text-decoration: none; display: block; text-align: center; width: 100%; transition: 0.2s; }
     .btn:hover { background: var(--accent); }
+    .btn-danger { background: var(--danger); }
     .btn-success { background: var(--success); }
     input, select, textarea { width: 100%; padding: 16px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 12px; font-size: 16px; background: var(--bg); }
     input:focus, select:focus { outline: none; border-color: var(--accent); }
-    
     .ad-banner { background: var(--surface); border-radius: 16px; overflow: hidden; margin-bottom: 25px; border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; }
     .ad-banner img { width: 100%; max-height: 300px; object-fit: cover; }
     .ad-banner p { padding: 15px; font-weight: bold; font-size: 18px; text-align: center; }
-
     .chat-box { height: 400px; overflow-y: auto; background: var(--bg); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 15px; margin-bottom: 15px; border: 1px solid var(--border); }
     .msg-user { background: var(--text); color: #fff; padding: 12px 18px; border-radius: 15px 15px 0 15px; align-self: flex-end; max-width: 85%; font-size: 15px; }
     .msg-admin { background: var(--surface); padding: 12px 18px; border-radius: 15px 15px 15px 0; align-self: flex-start; max-width: 85%; border: 1px solid var(--border); font-size: 15px; }
-
+    .contact-info { background: var(--surface); padding: 30px; border-radius: 16px; text-align: center; border: 1px solid var(--border); margin-top: 20px; }
+    .contact-info h2 { color: var(--accent); margin-bottom: 15px; }
+    .contact-info p { font-size: 18px; margin-bottom: 10px; }
+    
+    /* استایل جدید برای راهنمای پرداخت */
+    .payment-guide { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 20px; margin-bottom: 20px; text-align: right; }
+    .payment-guide h3 { color: #b45309; margin-bottom: 10px; font-size: 16px; }
+    .payment-guide ol { padding-right: 20px; color: #78350f; font-size: 14px; line-height: 2; }
+    
     @media (max-width: 768px) {
         .nav { display: none; flex-direction: column; position: absolute; top: 65px; right: 0; left: 0; background: var(--surface); padding: 15px; border-bottom: 1px solid var(--border); box-shadow: 0 10px 15px rgba(0,0,0,0.05); }
         .nav.active { display: flex; }
@@ -89,9 +81,7 @@ CSS = """
         .btn { padding: 12px; font-size: 14px; border-radius: 8px; }
     }
 </style>
-<script>
-    function toggleMenu() { document.getElementById('navMenu').classList.toggle('active'); }
-</script>
+<script>function toggleMenu() { document.getElementById('navMenu').classList.toggle('active'); }</script>
 """
 
 def get_header(shop_name):
@@ -102,7 +92,9 @@ def get_header(shop_name):
         <div class="nav" id="navMenu">
             <a href="/">خانه</a>
             <a href="/cart">سبد خرید</a>
-            <a href="/track">رهگیری</a>
+            <a href="/track">رهگیری (کد)</a>
+            <a href="/status">وضعیت سفارش (شماره)</a>
+            <a href="/contact">ارتباط با ما</a>
             <a href="/chat">پشتیبانی</a>
             <a href="/admin" style="color:var(--accent);">مدیر</a>
         </div>
@@ -120,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(302)
         self.send_header("Location", url)
         self.end_headers()
-    
+
     def get_cookie(self, name):
         cookie = self.headers.get("Cookie", "")
         if f"{name}=" in cookie:
@@ -138,13 +130,11 @@ class Handler(BaseHTTPRequestHandler):
             prods = [p for p in db["products"] if p["stock"] > 0]
             if cat: prods = [p for p in prods if p["category"] == cat]
             
-            cards = ""
-            for p in prods:
-                cards += f"""
+            cards = "".join([f"""
                 <div class="card"><img src="{p.get('img','')}"><div class="card-body">
                 <h3>{p['name']}</h3><span class="price">{p['price']:,} تومان</span>
                 <a href="/add_to_cart?id={p['id']}" class="btn">افزودن به سبد</a></div></div>
-                """
+            """ for p in prods])
 
             ad_html = ""
             if st.get("ad_img") or st.get("ad_text"):
@@ -166,6 +156,17 @@ class Handler(BaseHTTPRequestHandler):
                     </div>
                     <div class='grid'>{cards if cards else '<p>محصولی موجود نیست.</p>'}</div>
                 </div>
+            </body></html>"""
+            self.send_html(html)
+
+        elif path == "/contact":
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='contact-info'>
+                    <h2>📞 ارتباط با ما</h2>
+                    <p>شماره تماس: <b>{st.get('phone', '')}</b></p>
+                    <p>آدرس: <b>{st.get('address', '')}</b></p>
+                </div></div>
             </body></html>"""
             self.send_html(html)
 
@@ -206,7 +207,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send_html(html)
 
         elif path == "/checkout":
-            # منوی انتخاب داخل/خارج استان حذف شد. سیستم خودش تشخیص می‌ده.
             html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
@@ -232,18 +232,32 @@ class Handler(BaseHTTPRequestHandler):
                     <h2>پرداخت کارت به کارت</h2>
                     <p style='margin:15px 0;'>مبلغ کل: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
                     <p style='font-size:13px; color:var(--muted); margin-bottom:15px;'>(هزینه پست بر اساس آدرس شما محاسبه شد)</p>
+                    
                     <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
                         <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {st['owner']}</p>
                     </div>
+
+                    <!-- توضیحات نحوه پرداخت برای مشتری -->
+                    <div class='payment-guide'>
+                        <h3>💡 راهنمای پرداخت:</h3>
+                        <ol>
+                            <li>مبلغ <b>{order['total']:,} تومان</b> را به شماره کارت بالا واریز کنید.</li>
+                            <li>پس از واریز، از رسید پرداخت خود (اسکرین‌شات یا عکس) تهیه کنید.</li>
+                            <li>تصویر رسید را در کادر زیر بارگذاری کرده و دکمه "ارسال رسید" را بزنید.</li>
+                            <li>پس از بررسی و تایید توسط مدیر، کد رهگیری برای شما صادر می‌شود.</li>
+                        </ol>
+                    </div>
+
                     <form method='POST' action='/upload_receipt' enctype='multipart/form-data'>
+                        <input type='file' name='receipt' accept='image/*' required style='background:#fff; border: 1px dashed #ccc; padding: 10px;'>
                         <input type='hidden' name='token' value='{token}'>
-                        <input type='file' name='receipt' accept='image/*' required style='background:#fff;'>
                         <button type='submit' class='btn'>ارسال رسید</button>
                     </form>
                 </div></div>
             </body></html>"""
             self.send_html(html)
 
+        # ... (بقیه بخش‌های کد دقیقاً مثل قبل هستند)
         elif path == "/track":
             code = query.get("code", [""])[0]
             res = ""
@@ -255,8 +269,32 @@ class Handler(BaseHTTPRequestHandler):
             html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
-                    <h2>رهگیری سفارش</h2>
+                    <h2>رهگیری سفارش با کد</h2>
                     <form method='GET' action='/track'><input type='text' name='code' placeholder='کد رهگیری' required><button type='submit' class='btn'>رهگیری</button></form>
+                    {res}
+                </div></div>
+            </body></html>"""
+            self.send_html(html)
+
+        elif path == "/status":
+            phone = query.get("phone", [""])[0]
+            res = ""
+            if phone:
+                orders = [o for o in db["orders"] if o["phone"] == phone]
+                if orders:
+                    res = "<h3 style='margin-top:20px;'>سفارشات شما:</h3>"
+                    for o in orders:
+                        color = "var(--success)" if o["status"] == "تایید شده - در حال ارسال" else ("var(--danger)" if o["status"] == "لغو شده" else "var(--accent)")
+                        res += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:10px; border:1px solid var(--border);'><b>کد رهگیری: {o.get('tracking_code', 'صادر نشده')}</b><br>مبلغ: {o['total']:,}<br>وضعیت: <span style='color:{color}; font-weight:bold;'>{o['status']}</span></div>"
+                else:
+                    res = "<div style='background:var(--danger); padding:15px; color:white; border-radius:8px; text-align:center;'>سفارشی با این شماره یافت نشد.</div>"
+            
+            html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                {get_header(st['shop_name'])}
+                <div class='container'><div class='box'>
+                    <h2>وضعیت سفارش</h2>
+                    <p style='font-size:14px; color:var(--muted); margin-bottom:15px;'>(برای مشاهده وضعیت خرید، شماره‌ای که موقع خرید وارد کردید را وارد نمایید)</p>
+                    <form method='GET' action='/status'><input type='text' name='phone' placeholder='شماره تلفن خود را وارد کنید' required><button type='submit' class='btn'>مشاهده وضعیت</button></form>
                     {res}
                 </div></div>
             </body></html>"""
@@ -264,7 +302,6 @@ class Handler(BaseHTTPRequestHandler):
 
         elif path == "/chat":
             user_id = self.get_cookie("chat_id")
-            
             if not user_id:
                 html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                     {get_header(st['shop_name'])}
@@ -322,8 +359,9 @@ class Handler(BaseHTTPRequestHandler):
             
             ords = ""
             for o in db["orders"]:
-                btn = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید و صدور کد رهگیری</a>" if o["status"] == "در انتظار تایید" else ""
-                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>کد: {o.get('tracking_code', 'صادر نشده')}</b><br>{o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>محاسبه پست: {o.get('city', '')}<br>مبلغ: {o['total']:,}<br>وضعیت: <b>{o['status']}</b><br>{btn}</div>"
+                opts = "".join([f"<option value='{s}' {'selected' if o['status']==s else ''}>{s}</option>" for s in ["در انتظار تایید", "در حال پردازش", "در حال ارسال", "تحویل شده", "لغو شده"]])
+                btn = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید پرداخت</a>" if o["status"] == "در انتظار تایید" else ""
+                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>کد: {o.get('tracking_code', 'صادر نشده')}</b><br>{o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['token']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{btn}</div>"
             
             chats = ""
             grouped_chats = {}
@@ -356,7 +394,8 @@ class Handler(BaseHTTPRequestHandler):
                     <div class='box'><h2>تنظیمات و تبلیغات</h2>
                         <form method='POST' action='/admin/settings' enctype='multipart/form-data'>
                             <input type='text' name='name' value='{st['shop_name']}' placeholder='نام فروشگاه'>
-                            <input type='text' name='phone' value='{st['phone']}' placeholder='تلفن'>
+                            <input type='text' name='phone' value='{st['phone']}' placeholder='تلفن فروشگاه'>
+                            <input type='text' name='address' value='{st['address']}' placeholder='آدرس فروشگاه'>
                             <input type='text' name='card' value='{st['card']}' placeholder='شماره کارت'>
                             <input type='text' name='owner' value='{st['owner']}' placeholder='نام صاحب کارت'>
                             <input type='number' name='pin' value='{st['post_in']}' placeholder='هزینه پست داخل استان'>
@@ -366,6 +405,9 @@ class Handler(BaseHTTPRequestHandler):
                             <label style='display:block; margin-bottom:5px; font-size:14px;'>عکس تبلیغات:</label>
                             <input type='file' name='ad_img' accept='image/*'>
                             <button type='submit' class='btn'>ذخیره تنظیمات</button>
+                        </form>
+                        <form method='POST' action='/admin/delete_ad' style='margin-top:10px;'>
+                            <button type='submit' class='btn btn-danger'>❌ حذف تبلیغات فعلی</button>
                         </form>
                     </div>
                 </div>
@@ -384,6 +426,17 @@ class Handler(BaseHTTPRequestHandler):
                 if o["token"] == token:
                     o["status"] = "تایید شده - در حال ارسال"
                     o["tracking_code"] = str(uuid.uuid4().hex)[:6].upper()
+            save_db(db)
+            self.redirect("/admin")
+
+        elif path.startswith("/admin/update_status/"):
+            token = path.split("/")[-1]
+            new_status = query.get("status", [""])[0]
+            for o in db["orders"]:
+                if o["token"] == token:
+                    o["status"] = new_status
+                    if new_status == "در حال ارسال" and not o.get("tracking_code"):
+                        o["tracking_code"] = str(uuid.uuid4().hex)[:6].upper()
             save_db(db)
             self.redirect("/admin")
 
@@ -414,15 +467,13 @@ class Handler(BaseHTTPRequestHandler):
                     p["stock"] -= 1
 
             address = data["address"][0]
-            # تشخیص خودکار هزینه پست بر اساس آدرس
             post = calculate_post_price(address, db["settings"])
-            is_khorasan = post == db["settings"]["post_in"]
             
             token = uuid.uuid4().hex[:8]
             db["orders"].append({
                 "token": token, "name": data["name"][0], "phone": data["phone"][0], 
                 "address": address, "total": total + post, 
-                "city": "داخل استان (خراسان شمالی)" if is_khorasan else "خارج استان", 
+                "city": "داخل استان" if post == db["settings"]["post_in"] else "خارج استان", 
                 "status": "در انتظار تایید", "tracking_code": "", "receipt": ""
             })
             save_db(db)
@@ -485,12 +536,19 @@ class Handler(BaseHTTPRequestHandler):
             
             db["settings"]["shop_name"] = fd.get("name", db["settings"]["shop_name"])
             db["settings"]["phone"] = fd.get("phone", db["settings"]["phone"])
+            db["settings"]["address"] = fd.get("address", db["settings"]["address"])
             db["settings"]["card"] = fd.get("card", db["settings"]["card"])
             db["settings"]["owner"] = fd.get("owner", db["settings"]["owner"])
             if "pin" in fd: db["settings"]["post_in"] = int(fd["pin"])
             if "pout" in fd: db["settings"]["post_out"] = int(fd["pout"])
             db["settings"]["ad_text"] = fd.get("ad_text", "")
             if img: db["settings"]["ad_img"] = img
+            save_db(db)
+            self.redirect("/admin")
+
+        elif path == "/admin/delete_ad":
+            db["settings"]["ad_text"] = ""
+            db["settings"]["ad_img"] = ""
             save_db(db)
             self.redirect("/admin")
 
