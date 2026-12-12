@@ -99,7 +99,7 @@ def get_header(shop_name):
         <div class="nav" id="navMenu">
             <a href="/">خانه</a>
             <a href="/cart">سبد خرید</a>
-            <a href="/status">وضعیت سفارش (شماره)</a>
+            <a href="/status">وضعیت سفارش</a>
             <a href="/contact">ارتباط با ما</a>
             <a href="/chat">پشتیبانی</a>
             <a href="/admin" style="color:var(--accent);">مدیر</a>
@@ -348,6 +348,7 @@ class Handler(BaseHTTPRequestHandler):
             ords = ""
             for o in db["orders"]:
                 opts = "".join([f"<option value='{s}' {'selected' if o['status']==s else ''}>{s}</option>" for s in ["در انتظار تایید", "در حال پردازش", "تحویل به پست داده شد", "لغو شده"]])
+                
                 btn_approve = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید پرداخت</a>" if o["status"] == "در انتظار تایید" else ""
                 btn_finish = f"<a href='/admin/finish/{o['id']}' class='btn btn-danger' style='margin-top:10px;'>🏁 پایان سفارش (حذف)</a>"
                 
@@ -357,7 +358,10 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     cancel_form = f"<form method='GET' action='/admin/cancel/{o['id']}' style='margin-top:10px; display:flex; gap:10px;'><input type='text' name='reason' placeholder='دلیل لغو سفارش...' required style='margin:0;'><button type='submit' class='btn btn-danger' style='width:auto;'>لغو</button></form>"
 
-                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>سفارش #{o['id']}</b> - {o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{btn_approve} {cancel_form} {btn_finish}</div>"
+                # نمایش عکس رسید
+                receipt_html = f"<div style='margin-top:10px;'><b>رسید پرداخت:</b><br><img src='{o['receipt']}' style='max-width:200px; border-radius:8px; border:1px solid #ccc; margin-top:5px;'></div>" if o.get("receipt") else "<p style='color:#888; margin-top:10px;'>رسیدی آپلود نشده است.</p>"
+
+                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>سفارش #{o['id']}</b> - {o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{receipt_html}<br>{btn_approve} {cancel_form} {btn_finish}</div>"
             
             chats = ""
             grouped_chats = {}
@@ -439,6 +443,11 @@ class Handler(BaseHTTPRequestHandler):
                 if o["id"] == oid: 
                     o["status"] = "لغو شده"
                     o["cancel_reason"] = reason
+                    # برگرداندن موجودی محصول به انبار
+                    for pid in o.get("product_ids", []):
+                        for p in db["products"]:
+                            if str(p["id"]) == str(pid):
+                                p["stock"] += 1
             save_db(db)
             self.redirect("/admin")
 
@@ -485,7 +494,8 @@ class Handler(BaseHTTPRequestHandler):
                 "token": token, "name": data["name"][0], "phone": data["phone"][0], 
                 "address": address, "total": total + post, 
                 "city": "داخل استان" if post == db["settings"]["post_in"] else "خارج استان", 
-                "status": "در انتظار تایید", "receipt": "", "cancel_reason": ""
+                "status": "در انتظار تایید", "receipt": "", "cancel_reason": "",
+                "product_ids": cart  # ذخیره شناسه محصولات برای برگشت موجودی
             })
             save_db(db)
             self.redirect(f"/pay_info?token={token}")
