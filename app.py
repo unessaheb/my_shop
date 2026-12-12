@@ -21,6 +21,23 @@ def load_db():
 def save_db(data):
     with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=4)
 
+# ================= تابع تشخیص خودکار هزینه پست =================
+def calculate_post_price(address, settings):
+    # کلمات کلیدی مربوط به استان خراسان شمالی و شهرستان‌های آن
+    khorasan_keywords = [
+        "خراسان شمالی", "بجنورد", "شیروان", "اسفراین", "آشخانه", 
+        "گرمه", "جاجرم", "فاروج", "راز", "صفی آباد", "مانه", "سنخواست", "شوقان"
+    ]
+    
+    # اگر هر کدام از کلمات بالا در آدرس باشد، هزینه داخل استان حساب می‌شود
+    for keyword in khorasan_keywords:
+        if keyword in address:
+            return settings["post_in"]
+            
+    # در غیر این صورت، هزینه خارج استان
+    return settings["post_out"]
+# ================================================================
+
 CSS = """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700&display=swap');
@@ -136,7 +153,6 @@ class Handler(BaseHTTPRequestHandler):
                 if st.get("ad_text"): ad_html += f"<p>{st['ad_text']}</p>"
                 ad_html += "</div>"
 
-            # استفاده از سه گیومه برای جلوگیری از خطای رندر
             html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                 {get_header(st['shop_name'])}
                 <div class='container'>
@@ -190,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_html(html)
 
         elif path == "/checkout":
+            # منوی انتخاب داخل/خارج استان حذف شد. سیستم خودش تشخیص می‌ده.
             html = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
@@ -197,11 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                     <form method='POST' action='/pay'>
                         <input type='text' name='name' placeholder='نام و نام خانوادگی' required>
                         <input type='text' name='phone' placeholder='شماره تماس' required>
-                        <textarea name='address' placeholder='آدرس کامل پستی' rows='3' required></textarea>
-                        <select name='city' required>
-                            <option value='in'>داخل استان ({st['post_in']:,} تومان)</option>
-                            <option value='out'>خارج استان ({st['post_out']:,} تومان)</option>
-                        </select>
+                        <textarea name='address' placeholder='آدرس کامل پستی (نام استان و شهر را حتماً بنویسید)' rows='3' required></textarea>
                         <button type='submit' class='btn'>ثبت و رفتن به پرداخت</button>
                     </form>
                 </div></div>
@@ -217,7 +230,8 @@ class Handler(BaseHTTPRequestHandler):
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box' style='text-align:center;'>
                     <h2>پرداخت کارت به کارت</h2>
-                    <p style='margin:15px 0;'>مبلغ: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
+                    <p style='margin:15px 0;'>مبلغ کل: <b style='color:var(--accent); font-size:20px;'>{order['total']:,} تومان</b></p>
+                    <p style='font-size:13px; color:var(--muted); margin-bottom:15px;'>(هزینه پست بر اساس آدرس شما محاسبه شد)</p>
                     <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
                         <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {st['owner']}</p>
                     </div>
@@ -309,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
             ords = ""
             for o in db["orders"]:
                 btn = f"<a href='/admin/approve/{o['token']}' class='btn btn-success' style='margin-top:10px;'>✅ تایید و صدور کد رهگیری</a>" if o["status"] == "در انتظار تایید" else ""
-                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>کد: {o.get('tracking_code', 'صادر نشده')}</b><br>{o['name']} - {o['phone']}<br>{o['address']}<br>مبلغ: {o['total']:,}<br>وضعیت: <b>{o['status']}</b><br>{btn}</div>"
+                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>کد: {o.get('tracking_code', 'صادر نشده')}</b><br>{o['name']} - {o['phone']}<br>آدرس: {o['address']}<br>محاسبه پست: {o.get('city', '')}<br>مبلغ: {o['total']:,}<br>وضعیت: <b>{o['status']}</b><br>{btn}</div>"
             
             chats = ""
             grouped_chats = {}
@@ -345,8 +359,8 @@ class Handler(BaseHTTPRequestHandler):
                             <input type='text' name='phone' value='{st['phone']}' placeholder='تلفن'>
                             <input type='text' name='card' value='{st['card']}' placeholder='شماره کارت'>
                             <input type='text' name='owner' value='{st['owner']}' placeholder='نام صاحب کارت'>
-                            <input type='number' name='pin' value='{st['post_in']}' placeholder='پست داخل استان'>
-                            <input type='number' name='pout' value='{st['post_out']}' placeholder='پست خارج استان'>
+                            <input type='number' name='pin' value='{st['post_in']}' placeholder='هزینه پست داخل استان'>
+                            <input type='number' name='pout' value='{st['post_out']}' placeholder='هزینه پست خارج استان'>
                             <hr style='margin:20px 0; border:0; border-top:1px solid var(--border);'>
                             <input type='text' name='ad_text' value='{st.get("ad_text", "")}' placeholder='متن تبلیغات'>
                             <label style='display:block; margin-bottom:5px; font-size:14px;'>عکس تبلیغات:</label>
@@ -399,14 +413,16 @@ class Handler(BaseHTTPRequestHandler):
                     total += p["price"]
                     p["stock"] -= 1
 
-            city = data.get("city", ["in"])[0]
-            post = db["settings"]["post_in"] if city == "in" else db["settings"]["post_out"]
+            address = data["address"][0]
+            # تشخیص خودکار هزینه پست بر اساس آدرس
+            post = calculate_post_price(address, db["settings"])
+            is_khorasan = post == db["settings"]["post_in"]
             
             token = uuid.uuid4().hex[:8]
             db["orders"].append({
                 "token": token, "name": data["name"][0], "phone": data["phone"][0], 
-                "address": data["address"][0], "total": total + post, 
-                "city": "داخل استان" if city=="in" else "خارج استان", 
+                "address": address, "total": total + post, 
+                "city": "داخل استان (خراسان شمالی)" if is_khorasan else "خارج استان", 
                 "status": "در انتظار تایید", "tracking_code": "", "receipt": ""
             })
             save_db(db)
